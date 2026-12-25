@@ -109,7 +109,18 @@
     /* ---------- Hero word rotator ---------- */
     var rot = document.querySelector("[data-rotate]");
     if (rot && !reduce) {
-      var words = rot.getAttribute("data-rotate").split("|"), wi = 0, ci = words[0].length, del = true;
+      var words = rot.getAttribute("data-rotate").split("|"), line = rot.parentNode;
+      /* Reserve room for the tallest phrase so the page below never jumps while words type. */
+      var reserve = function () {
+        var ghost = line.cloneNode(true), g = ghost.querySelector("[data-rotate]"), max = 0;
+        ghost.style.cssText += ";position:absolute;visibility:hidden;min-height:0;width:" + line.getBoundingClientRect().width + "px";
+        ghost.setAttribute("aria-hidden", "true"); line.parentNode.appendChild(ghost);
+        words.forEach(function (w) { g.textContent = w; max = Math.max(max, ghost.getBoundingClientRect().height); });
+        ghost.remove(); line.style.minHeight = Math.ceil(max) + "px";
+      };
+      reserve(); window.addEventListener("resize", reserve);
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(reserve);
+      var wi = 0, ci = words[0].length, del = true;
       (function tick() {
         var w = words[wi];
         if (del) { ci--; if (ci <= 0) { del = false; wi = (wi + 1) % words.length; } }
@@ -177,7 +188,14 @@
     /* ---------- Contact form → WhatsApp ---------- */
     var form = document.querySelector("#contact-form");
     if (form) {
-      var status = form.querySelector(".form-status");
+      var status = form.querySelector(".form-status"), sent = { body: "", key: "" };
+      /* Same message sent twice (double tap, retry) keeps the same key, so the log stores it once. */
+      var enquiryKey = function (body) {
+        if (sent.body !== body || Date.now() - sent.at > 5 * 60 * 1000) {
+          sent = { body: body, at: Date.now(), key: new Date().toISOString() + ":" + (Math.random().toString(36) + "00000000").slice(2, 10) };
+        }
+        return sent.key;
+      };
       try {
         var q = new URLSearchParams(location.search), pre = q.get("service") || q.get("plan"), sel = form.querySelector("#interest");
         if (pre && sel) Array.prototype.forEach.call(sel.options, function (o) { if (o.value === pre) sel.value = pre; });
@@ -201,8 +219,10 @@
         // also save to the private enquiry log (if the free Worker is set up) — never blocks WhatsApp
         fetch("assets/site.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (cfg) {
           if (!cfg.worker_url) return;
-          return fetch(cfg.worker_url.replace(/\/$/, "") + "/enquiry", { method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ name: d.get("name"), phone: d.get("phone"), location: d.get("location"), service: sel ? sel.options[sel.selectedIndex].text : d.get("interest"), message: d.get("message"), consent: d.get("consent") ? "yes" : "", page: "contact" }) });
+          var ctrl = window.AbortController ? new AbortController() : null;
+          setTimeout(function () { if (ctrl) ctrl.abort(); }, 10000);
+          return fetch(cfg.worker_url.replace(/\/$/, "") + "/enquiry", { method: "POST", keepalive: true, signal: ctrl ? ctrl.signal : undefined, headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ key: enquiryKey(lines.join("\n")), name: d.get("name"), phone: d.get("phone"), location: d.get("location"), service: sel ? sel.options[sel.selectedIndex].text : d.get("interest"), message: d.get("message"), consent: d.get("consent") ? "yes" : "", page: "contact" }) });
         }).catch(function () { /* ignore */ });
         if (status) { status.textContent = "WhatsApp is opening with your message — just tap Send."; status.className = "form-status ok"; }
       });

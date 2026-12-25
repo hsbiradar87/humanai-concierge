@@ -177,19 +177,37 @@
   };
   function readAsDataURL(file) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(file); }); }
   function safeName(n) { return n.toLowerCase().replace(/[^a-z0-9.\-]+/g, "-").replace(/-+/g, "-"); }
+  /* Photos are resized (max 1600 px) and converted to WebP in the browser, so pages stay fast. */
+  function toWebP(file) {
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || !window.createImageBitmap) return Promise.resolve({ blob: file, name: file.name });
+    return createImageBitmap(file, { imageOrientation: "from-image" }).then(function (bmp) {
+      var k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height)), c = document.createElement("canvas");
+      c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+      c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+      return new Promise(function (res) { c.toBlob(res, "image/webp", 0.82); }).then(function (b) {
+        var ok = b && b.type === "image/webp" && (b.size < file.size || k < 1);
+        return ok ? { blob: b, name: file.name.replace(/\.[^.]*$/, "") + ".webp", w: c.width, h: c.height } : { blob: file, name: file.name, w: bmp.width, h: bmp.height };
+      });
+    }).catch(function () { return { blob: file, name: file.name }; });
+  }
   $("#imgApply").onclick = function () {
     var f = $("#imgFile").files[0]; if (!S.sel) return toast("Select something first"); if (!f) return toast("Choose an image file first");
-    if (f.size > 2.5 * 1024 * 1024) return toast("Please use an image smaller than 2.5 MB", 4000);
-    readAsDataURL(f).then(function (url) {
-      var path = "assets/img/uploads/" + Date.now() + "-" + safeName(f.name);
+    if (f.size > 20 * 1024 * 1024) return toast("Please use an image smaller than 20 MB", 4000);
+    var pic;
+    toWebP(f).then(function (p) {
+      pic = p; if (p.blob.size > 2.5 * 1024 * 1024) throw new Error("this image is too big, please use one smaller than 2.5 MB");
+      return readAsDataURL(p.blob);
+    }).then(function (url) {
+      var path = "assets/img/uploads/" + Date.now() + "-" + safeName(pic.name);
       S.files[path] = { original: "", current: "", binary: url.split(",")[1], isNew: true };
       var alt = $("#imgAlt").value.trim();
       act(function (el) {
-        if (el.tagName === "IMG") { el.setAttribute("src", path); el.setAttribute("alt", alt); }
-        else { el.innerHTML = '<img src="' + path + '" alt="' + esc(alt) + '" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'; }
+        if (el.tagName === "IMG") { el.setAttribute("src", path); el.setAttribute("alt", alt); el.setAttribute("loading", "lazy"); el.setAttribute("decoding", "async");
+          if (pic.w) { var w = parseInt(el.getAttribute("width"), 10) || pic.w; el.setAttribute("width", w); el.setAttribute("height", Math.round(w * pic.h / pic.w)); } }
+        else { el.innerHTML = '<img src="' + path + '" alt="' + esc(alt) + '" loading="lazy" decoding="async"' + (pic.w ? ' width="' + pic.w + '" height="' + pic.h + '"' : "") + ' style="width:100%;height:100%;object-fit:cover;border-radius:inherit">'; }
       });
       updateChanged(); toast("Image added — publish to make it live");
-    });
+    }).catch(function (e) { toast("Could not add the image: " + e.message, 5000); });
   };
 
   /* ---------------- page pane ---------------- */

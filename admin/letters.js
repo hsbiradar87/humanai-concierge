@@ -139,8 +139,8 @@
   }
   function printLetter() {
     var w = window.open("", "_blank"); if (!w) return toast("Allow pop-ups to print");
-    w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>" + esc(current().ref || "Letter") + "</title><style>" + LH_CSS + "</style></head><body>" + letterHTML(current()) + "<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>");
-    w.document.close();
+    w.document.write("<!doctype html><html><head><meta charset='utf-8'><title>" + esc(current().ref || "Letter") + "</title><style>" + LH_CSS + "</style></head><body>" + letterHTML(current()) + "</body></html>");
+    w.document.close(); setTimeout(function () { w.print(); }, 500);
   }
 
   /* ---------- save ---------- */

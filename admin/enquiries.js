@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   var $ = function (s) { return document.querySelector(s); };
-  var ITEMS = [], FILTER = "All", STATUSES = ["New", "Contacted", "Quoted", "Won", "Closed"];
+  var ITEMS = [], FILTER = "All", PAGE = 50, SHOWN = PAGE, STATUSES = ["New", "Contacted", "Quoted", "Won", "Closed"];
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
   function toast(m) { var t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.remove("show"); }, 2600); }
   function base() {
@@ -13,26 +13,31 @@
   function call(path, opts) {
     return base().then(function (b) {
       opts = opts || {}; opts.headers = Object.assign({ "Authorization": "Bearer " + key(), "Content-Type": "application/json" }, opts.headers || {});
-      return fetch(b + path, opts).then(function (r) { if (r.status === 401) throw new Error("Wrong password (ADMIN_KEY)."); if (!r.ok) throw new Error("Service error " + r.status); return r.json(); });
+      var ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 15000); opts.signal = ctrl.signal;
+      return fetch(b + path, opts).catch(function (e) { throw e.name === "AbortError" ? new Error("The service took too long to answer. Please try again.") : new Error("Could not reach the service. Check the internet and try again."); }).then(function (r) { if (r.status === 401) throw new Error("Wrong password (ADMIN_KEY)."); if (!r.ok) throw new Error("Service error " + r.status); return r.json(); }).finally(function () { clearTimeout(timer); });
     });
   }
   function load() {
     if (!key()) return toast("Enter the enquiry log password");
     try { if ($("#enqRemember").checked) localStorage.setItem("hac-enq-key", key()); else localStorage.removeItem("hac-enq-key"); } catch (e) { /* ignore */ }
-    $("#enqStatus").textContent = "Loading…";
-    call("/enquiries").then(function (j) { ITEMS = j.items || []; render(); }).catch(function (e) { $("#enqStatus").textContent = e.message; });
+    $("#enqStatus").textContent = "Loading…"; $("#enqFilter").innerHTML = ""; $("#enqList").innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+    call("/enquiries").then(function (j) { ITEMS = j.items || []; SHOWN = PAGE; render(); }).catch(function (e) { $("#enqList").innerHTML = ""; $("#enqStatus").textContent = e.message; });
   }
   function render() {
     var counts = { All: ITEMS.length }; STATUSES.forEach(function (s) { counts[s] = ITEMS.filter(function (i) { return (i.status || "New") === s; }).length; });
     $("#enqFilter").innerHTML = "";
     ["All"].concat(STATUSES).forEach(function (s) {
       var b = document.createElement("button"); b.className = "btn sm" + (FILTER === s ? " primary" : ""); b.textContent = s + " (" + counts[s] + ")";
-      b.onclick = function () { FILTER = s; render(); }; $("#enqFilter").appendChild(b);
+      b.onclick = function () { FILTER = s; SHOWN = PAGE; render(); }; $("#enqFilter").appendChild(b);
     });
     var list = ITEMS.filter(function (i) { return FILTER === "All" || (i.status || "New") === FILTER; });
-    $("#enqStatus").textContent = list.length + " enquiries";
+    $("#enqStatus").textContent = list.length + (list.length === 1 ? " enquiry" : " enquiries");
     var box = $("#enqList"); box.innerHTML = "";
-    list.forEach(function (i) {
+    if (!list.length) {
+      box.innerHTML = '<div class="empty">' + (ITEMS.length ? "<b>Nothing marked “" + esc(FILTER) + "”</b>Choose another filter above to see the rest." : "<b>No enquiries yet</b>New messages from the website form and WhatsApp will appear here.") + "</div>";
+      return;
+    }
+    list.slice(0, SHOWN).forEach(function (i) {
       var d = new Date(i.time), when = d.toLocaleString("en-IN", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
       var digits = (i.phone || "").replace(/\D/g, "");
       var it = document.createElement("div"); it.className = "it"; it.style.cursor = "default"; it.style.flexDirection = "column"; it.style.alignItems = "stretch";
@@ -42,10 +47,16 @@
         "<div class='acts' style='margin:0'><select class='st' style='width:auto'>" + STATUSES.map(function (s) { return "<option" + ((i.status || "New") === s ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select>" +
         (digits ? "<a class='btn sm' target='_blank' rel='noopener' href='https://wa.me/" + digits + "'>WhatsApp</a><a class='btn sm' href='tel:+" + digits + "'>Call</a>" : "") +
         "<button class='btn sm danger del'>Delete</button></div>";
-      it.querySelector(".st").onchange = function (e) { var v = e.target.value; call("/enquiries/status", { method: "POST", body: JSON.stringify({ id: i.id, status: v }) }).then(function () { i.status = v; render(); toast("Status updated"); }).catch(function (er) { toast(er.message); }); };
-      it.querySelector(".del").onclick = function () { if (!confirm("Delete this enquiry permanently?")) return; call("/enquiries/delete", { method: "POST", body: JSON.stringify({ id: i.id }) }).then(function () { ITEMS = ITEMS.filter(function (x) { return x !== i; }); render(); }).catch(function (er) { toast(er.message); }); };
+      it.querySelector(".st").onchange = function (e) { var v = e.target.value; var old = i.status; i.status = v; render();   // show it at once, undo if saving fails
+        call("/enquiries/status", { method: "POST", body: JSON.stringify({ id: i.id, status: v }) }).then(function () { toast("Status updated"); }).catch(function (er) { if (i.status === v) i.status = old; render(); toast("Not saved: " + er.message); }); };
+      it.querySelector(".del").onclick = function () { if (!confirm("Delete this enquiry permanently?")) return; ITEMS = ITEMS.filter(function (x) { return x !== i; }); render();
+        call("/enquiries/delete", { method: "POST", body: JSON.stringify({ id: i.id }) }).catch(function (er) { ITEMS.push(i); ITEMS.sort(function (a, b) { return (b.time || "").localeCompare(a.time || ""); }); render(); toast("Not deleted: " + er.message); }); };
       box.appendChild(it);
     });
+    if (list.length > SHOWN) {
+      var more = document.createElement("button"); more.className = "btn"; more.textContent = "Show more (" + (list.length - SHOWN) + " left)";
+      more.onclick = function () { SHOWN += PAGE; render(); }; box.appendChild(more);
+    }
   }
   function csv() {
     if (!ITEMS.length) return toast("Load enquiries first");

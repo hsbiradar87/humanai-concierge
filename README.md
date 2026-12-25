@@ -16,3 +16,5 @@ Static website (HTML + CSS + vanilla JS, no build step) hosted free on GitHub Pa
 - The repository must be public on GitHub's free plan — never upload client data, IDs or private documents here.
 - Legal pages are carefully prepared starting versions; have them reviewed by a qualified professional.
 
+## Tests
+`node --test tests/worker.test.mjs tests/site.test.mjs` needs only Node 22 or newer. `node --test tests/browser.test.mjs` also needs Playwright. All of them run on GitHub for every push to `main` and every pull request.
