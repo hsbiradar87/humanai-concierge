@@ -43,17 +43,17 @@ In person across Bengaluru · remotely worldwide. Not an emergency service — i
 
 ## Store settings
 - Category: **Lifestyle** · Tags: Concierge, Personal assistant
-- Email: humanai.concierges@gmail.com · Phone: +91 94492 30088 · Website: https://hsbiradar87.github.io/humanaihelp.github.io
+- Email: humanai.concierges@gmail.com · Phone: +91 94492 30088 · Website: https://hsbiradar87.github.io/humanai-concierge
 
 ## App content (Policy → App content)
-- **Privacy policy:** https://hsbiradar87.github.io/humanaihelp.github.io/privacy.html
+- **Privacy policy:** https://hsbiradar87.github.io/humanai-concierge/privacy.html
 - **App access:** All functionality available without special access
 - **Ads:** No, my app does not contain ads
 - **Content rating:** questionnaire → category *All other app types* → answer **No** to everything (no violence, sexual content, gambling, etc.). Users can interact/share info: **Yes** (WhatsApp contact) → expected rating: Everyone / 3+
 - **Target audience:** **18 and over** only. Appeals to children: No
 - **News app:** No · **COVID-19 tracing:** No · **Government app:** No · **Financial features:** None · **Health apps:** None (we coordinate, we don't give medical advice)
 - **Data safety:**
-  - Collects data? **Yes** · Encrypted in transit? **Yes** · Users can request deletion? **Yes** — URL https://hsbiradar87.github.io/humanaihelp.github.io/privacy.html#delete
+  - Collects data? **Yes** · Encrypted in transit? **Yes** · Users can request deletion? **Yes** — URL https://hsbiradar87.github.io/humanai-concierge/privacy.html#delete
   - Personal info → **Name**, **Phone number**: Collected, not shared, optional, purpose *App functionality* + *Communications*
   - Messages → **Other in-app messages**: Collected, not shared, optional, purpose *App functionality*
   - Nothing else (no location, no device IDs, no analytics, no financial info)

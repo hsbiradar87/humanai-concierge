@@ -4,7 +4,7 @@ Use the **same handle everywhere**. First choice: **@humanaiconcierge**
 If taken, try in this order: `@humanai.concierge` · `@humanaiconcierge.blr` · `@humanai_concierge`
 
 Profile picture (all platforms): `profile-picture-640.png`
-Website link: https://hsbiradar87.github.io/humanaihelp.github.io
+Website link: https://hsbiradar87.github.io/humanai-concierge
 WhatsApp link (for "link in bio" / buttons): https://wa.me/919449230088
 
 ---

@@ -23,7 +23,7 @@ function fakeKV(pageSize = 1000) {
     },
   };
 }
-const env = (extra = {}) => ({ SITE_URL: SITE + "/humanaihelp.github.io", ADMIN_KEY: "test-key", ENQ: fakeKV(), AI: { run: async () => ({ response: "Hello!" }) }, ...extra });
+const env = (extra = {}) => ({ SITE_URL: SITE + "/humanai-concierge", ADMIN_KEY: "test-key", ENQ: fakeKV(), AI: { run: async () => ({ response: "Hello!" }) }, ...extra });
 const ctx = () => { const jobs = []; return { waitUntil: p => jobs.push(p), done: () => Promise.all(jobs) }; };
 const post = (path, body, headers = {}) => new Request("https://bot.example" + path, { method: "POST", headers: { Origin: SITE, "CF-Connecting-IP": "1.1.1.1", ...headers }, body: JSON.stringify(body) });
 const admin = { Authorization: "Bearer test-key" };

@@ -6,7 +6,7 @@
  * Paste this whole file into: Cloudflare dashboard → Workers & Pages → your worker → Edit code → Deploy.
  * Bindings (Settings → Bindings):  Workers AI  → variable name  AI
  * Variables (Settings → Variables and Secrets):
- *   SITE_URL         https://hsbiradar87.github.io/humanaihelp.github.io      (plain text)
+ *   SITE_URL         https://hsbiradar87.github.io/humanai-concierge      (plain text)
  *   BOT_MODE         after_hours   (WhatsApp bot replies only outside Mon–Sat 9am–7pm IST)  or  always
  *   WA_VERIFY_TOKEN  any secret word you choose (also typed into Meta's webhook settings)   (secret)
  *   WA_TOKEN         WhatsApp Cloud API access token                                         (secret)
