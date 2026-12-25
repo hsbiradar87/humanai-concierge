@@ -1,5 +1,5 @@
 /* HumanAI Concierge — offline support (makes the site installable as an app) */
-const CACHE = "hac-v5";
+const CACHE = "hac-v6";
 const CORE = ["./", "index.html", "services.html", "how-we-work.html", "team.html", "pricing.html", "contact.html",
   "disclaimer.html", "refund-policy.html", "privacy.html", "terms.html", "app.html", "404.html",
   "assets/css/style.css", "assets/js/main.js", "assets/js/assistant.js", "assets/assistant.json", "assets/img/logo.svg", "assets/img/icon-192.png", "assets/img/icon-512.png",

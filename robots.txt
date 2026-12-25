@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
-Sitemap: https://humanaihelp.github.io/sitemap.xml
+Sitemap: https://hsbiradar87.github.io/humanaihelp.github.io/sitemap.xml

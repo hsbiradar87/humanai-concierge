@@ -41,3 +41,17 @@ test("offline list and app manifest point to real files", () => {
 test("settings files are valid JSON", () => {
   for (const f of ["assets/site.json", "assets/assistant.json", ".well-known/assetlinks.json"]) JSON.parse(read(f));
 });
+
+test("every page and the sitemap use one website address", () => {
+  const home = read("index.html").match(/rel="canonical" href="([^"]+)"/)[1];
+  for (const page of pages) {
+    const html = read(page), want = page === "index.html" ? home : home + page;
+    assert.equal(html.match(/rel="canonical" href="([^"]+)"/)[1], want);
+    assert.equal(html.match(/property="og:url" content="([^"]+)"/)[1], want);
+    assert.ok(html.match(/property="og:image" content="([^"]+)"/)[1].startsWith(home), page + " og:image");
+  }
+  for (const [, u] of read("sitemap.xml").matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    assert.ok(u.startsWith(home), u);
+    assert.ok(existsSync(join(ROOT, u.slice(home.length) || "index.html")), u);
+  }
+});

@@ -2,8 +2,8 @@
 
 This guide is written for the website owner. No coding is needed.
 
-**Website address:** https://humanaihelp.github.io
-**Admin page:** https://humanaihelp.github.io/admin/
+**Website address:** https://hsbiradar87.github.io/humanaihelp.github.io
+**Admin page:** https://hsbiradar87.github.io/humanaihelp.github.io/admin/
 **Brand kit (logos, cards, templates):** inside the admin page → *Brand kit* tab
 
 ---
@@ -28,6 +28,8 @@ This guide is written for the website owner. No coding is needed.
 ---
 
 ## 2. Put the website online (GitHub Pages — free)
+
+> **Address update, December 2026:** the site is served from the `hsbiradar87` account at **https://hsbiradar87.github.io/humanaihelp.github.io/**. The old address, `humanaihelp.github.io`, no longer opens. The steps below describe the original setup.
 
 You do this **once**.
 
@@ -71,11 +73,11 @@ Today the address is **humanaihelp.github.io** (it comes from the organisation n
 The admin page uses **no GitHub key**. It can only change files on your own computer. Going live always happens in **VS Code**, with your own GitHub sign-in.
 
 **One-time setup (computer):**
-- Clone the repository in VS Code (*Source Control → Clone Repository → humanaihelp/humanaihelp.github.io*) into `HumanAI\humanaihelp.github.io`.
+- Clone the repository in VS Code (*Source Control → Clone Repository → hsbiradar87/humanaihelp.github.io*) into `HumanAI\humanaihelp.github.io`.
 - Sign in to GitHub in VS Code when it asks.
 
 **Every time:**
-1. Open **https://humanaihelp.github.io/admin/** in Chrome or Edge on the computer. Enter your **mobile number** (it must be on the admin list).
+1. Open **https://hsbiradar87.github.io/humanaihelp.github.io/admin/** in Chrome or Edge on the computer. Enter your **mobile number** (it must be on the admin list).
 2. Edit the pages.
 3. Click **Save changes → Save into my website folder**. The first time, choose the `humanaihelp.github.io` folder. Chrome remembers it and only asks to *Allow* again later.
 4. In VS Code: **Source Control** → check the changed files → type a short message → **Commit** → **Sync Changes / Push**. The live site updates in about 1 minute.
@@ -92,7 +94,7 @@ The admin page uses **no GitHub key**. It can only change files on your own comp
 
 ## 4. Using the admin page
 
-Open **https://humanaihelp.github.io/admin/** and enter your mobile number (section 3).
+Open **https://hsbiradar87.github.io/humanaihelp.github.io/admin/** and enter your mobile number (section 3).
 
 | I want to… | Do this |
 |---|---|
@@ -143,9 +145,11 @@ The site is a **Progressive Web App**. Anyone can install it:
 - **iPhone (Safari):** open the site → Share → **Add to Home Screen**.
 It opens full-screen with the HumanAI icon, like an app, and the main pages work even with a weak connection.
 
-### 5a. The Android app file (APK) — free, live today
+### 5a. The Android app file (APK)
+> **Not offered on the website for now:** the current APK opens the old address, which no longer works. Rebuild it with the new address (see *New app version* below), then add the download back to `app.html`.
+
 - Built with PWABuilder (free): package **io.github.humanaihelp.app**, version 1.0.0.0, target Android API 36.
-- The public page **/app.html** offers: install from Chrome, **Download APK** (`app/HumanAI-Concierge.apk`), and iPhone steps.
+- The public page **/app.html** offers: install from Chrome and iPhone steps.
 - `.well-known/assetlinks.json` holds the app's certificate fingerprint, so the app opens full-screen without a browser bar. Don't edit or delete it.
 - **Keep the signing key private:** `HumanAI - Google Play package.zip` contains `signing.keystore` and its passwords. Never upload it to the website repo. Keep one copy in the HumanAI folder and one in a private Google Drive folder. If it's lost you can never update the app.
 - **New app version** (only needed for a new icon or name — website edits appear in the app automatically): PWABuilder → *Package for stores* → Android → **Use existing signing key** (upload `signing.keystore`) → raise the version number → replace `app/HumanAI-Concierge.apk`.
@@ -165,14 +169,14 @@ This turns the website into a real Play Store app (a "Trusted Web Activity") —
 | Testing rule for new personal accounts | Accounts created after 13 Nov 2023 must run a **closed test with at least 12 testers opted in for 14 days in a row** before going live ([Google](https://support.google.com/googleplay/android-developer/answer/14151465)). Organisation accounts are reported to be exempt. |
 | Target API level | New apps and updates must target **Android 16 (API 36)** from 31 Aug 2026 ([Google](https://support.google.com/googleplay/android-developer/answer/11926878)). PWABuilder packages use current targets — check the number when you generate. |
 | Developer verification | Apps on Google Play are registered automatically; the wider Android verification rollout starts in some countries from Sept 2026 and globally from 2027 ([Android](https://developer.android.com/developer-verification)). |
-| Privacy policy URL | https://humanaihelp.github.io/privacy.html |
+| Privacy policy URL | https://hsbiradar87.github.io/humanaihelp.github.io/privacy.html |
 | Audience | Must **not** target children (web-based apps can't). Choose 18+. |
 
 ### Steps
-1. **Generate the app package (free):** go to <https://www.pwabuilder.com>, enter `https://humanaihelp.github.io` → *Package for stores* → **Android** → *Generate*.
+1. **Generate the app package (free):** go to <https://www.pwabuilder.com>, enter `https://hsbiradar87.github.io/humanaihelp.github.io` → *Package for stores* → **Android** → *Generate*.
    - Package ID: `io.github.humanaihelp.app` · App name: `HumanAI Concierge` · Launcher name: `HumanAI`.
    - Download the zip. **Keep `signing.keystore` and `signing-key-info.txt` safe forever** (you need them for every update).
-2. **Verify your website owns the app:** open `assetlinks.json` from the PWABuilder zip and copy its content. On GitHub, open the file `.well-known/assetlinks.json` in the repository → click ✏️ → replace the content → *Commit changes*. Check it opens at https://humanaihelp.github.io/.well-known/assetlinks.json
+2. **Verify your website owns the app:** open `assetlinks.json` from the PWABuilder zip and copy its content. On GitHub, open the file `.well-known/assetlinks.json` in the repository → click ✏️ → replace the content → *Commit changes*. Check it opens at https://hsbiradar87.github.io/humanaihelp.github.io/.well-known/assetlinks.json
 3. **Create the Play Console account** (US$25), verify identity, and create a new app (*App* · *Free*).
 4. **Store listing** — use the images in admin → *Brand kit* → *Google Play Store listing*:
    - App icon 512×512 · Feature graphic 1024×500 · 4 phone screenshots (1080×1920).
@@ -201,7 +205,7 @@ One free **Cloudflare Worker** powers three things: real AI answers in the websi
    - **Workers AI** → variable name **`AI`**
    - **KV namespace** → variable name **`ENQ`** → choose *humanai-enquiries*
 6. *Settings* → *Variables and Secrets* → *Add*:
-   - `SITE_URL` (Text) = `https://humanaihelp.github.io`
+   - `SITE_URL` (Text) = `https://hsbiradar87.github.io/humanaihelp.github.io`
    - `ADMIN_KEY` (Secret) = a long password you make up (save it in Bitwarden)
    - `BOT_MODE` (Text) = `after_hours`
 7. Copy the worker's address (like `https://humanai-bot.<name>.workers.dev`).
