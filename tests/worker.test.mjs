@@ -8,7 +8,7 @@ const src = readFileSync(new URL("../tools/ai-chatbot-worker.js", import.meta.ur
 let n = 0;
 const load = async () => (await import("data:text/javascript;base64," + Buffer.from(src + "\n//" + n++).toString("base64"))).default;
 
-const SITE = "https://humanaihelp.github.io";
+const SITE = "https://hsbiradar87.github.io";
 function fakeKV(pageSize = 1000) {
   const m = new Map();
   return {
@@ -23,7 +23,7 @@ function fakeKV(pageSize = 1000) {
     },
   };
 }
-const env = (extra = {}) => ({ SITE_URL: SITE, ADMIN_KEY: "test-key", ENQ: fakeKV(), AI: { run: async () => ({ response: "Hello!" }) }, ...extra });
+const env = (extra = {}) => ({ SITE_URL: SITE + "/humanaihelp.github.io", ADMIN_KEY: "test-key", ENQ: fakeKV(), AI: { run: async () => ({ response: "Hello!" }) }, ...extra });
 const ctx = () => { const jobs = []; return { waitUntil: p => jobs.push(p), done: () => Promise.all(jobs) }; };
 const post = (path, body, headers = {}) => new Request("https://bot.example" + path, { method: "POST", headers: { Origin: SITE, "CF-Connecting-IP": "1.1.1.1", ...headers }, body: JSON.stringify(body) });
 const admin = { Authorization: "Bearer test-key" };

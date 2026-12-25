@@ -1,7 +1,7 @@
 # HumanAI Concierge Services — Website
 
 Static website (HTML + CSS + vanilla JS, no build step) hosted free on GitHub Pages at
-**https://humanaihelp.github.io**, with a visual admin page at **/admin/**.
+**https://hsbiradar87.github.io/humanaihelp.github.io**, with a visual admin page at **/admin/**.
 
 👉 **Read [ADMIN-GUIDE.md](ADMIN-GUIDE.md)** — hosting, admin page, phone app and Google Play Store, step by step.
 
