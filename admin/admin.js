@@ -411,7 +411,7 @@
   function pickRepo() {
     return window.showDirectoryPicker({ id: "hac-repo", mode: "readwrite" }).then(function (h) {
       return h.getFileHandle("index.html").then(function () { return h.getDirectoryHandle("admin"); }).then(function () { idbSet("repoDir", h); return h; },
-        function () { throw new Error("that folder isn't the website folder — choose the humanaihelp.github.io folder (it contains index.html and admin)"); });
+        function () { throw new Error("that folder isn't the website folder — choose your website repo folder (it contains index.html and admin)"); });
     });
   }
   function repoDir() {
