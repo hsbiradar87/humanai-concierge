@@ -3,7 +3,7 @@
    and hands over to a real person on WhatsApp. No data leaves the visitor's browser. */
 (function () {
   "use strict";
-  var KB = null, lastQ = "", HIST = [], WA = document.body.getAttribute("data-wa") || "";
+  var KB = null, loading = false, aiFails = 0, aiPausedUntil = 0, lastQ = "", HIST = [], WA = document.body.getAttribute("data-wa") || "";
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/></svg>';
 
   function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
@@ -49,20 +49,24 @@
     return { text: KB.fallback + (indic ? " ನಮಗೆ WhatsApp ಮಾಡಿ / हमें WhatsApp करें." : ""), link: null };
   }
   function ask(q) {
-    q = q.trim(); if (!q) return;
+    q = q.trim(); if (!q || !KB) return;
     lastQ = q; setHuman(); say(q, "me");
     var local = answer(q);
-    if (!KB.ai_url || /emergency|ambulance|112|108/i.test(q)) { typing(function () { say(local.text, "bot", local.link); }); return; }
+    if (!KB.ai_url || Date.now() < aiPausedUntil || /emergency|ambulance|112|108/i.test(q)) { typing(function () { say(local.text, "bot", local.link); }); return; }
     var t = el("div", "ai-msg bot ai-typing", "<i></i><i></i><i></i>"); log.appendChild(t); log.scrollTop = log.scrollHeight;
     HIST.push({ role: "user", content: q.slice(0, 600) });
     var ctrl = window.AbortController ? new AbortController() : null, timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 12000);
     fetch(KB.ai_url.replace(/\/$/, "") + "/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: HIST.slice(-6) }), signal: ctrl ? ctrl.signal : undefined })
       .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (j) { if (!j.reply) throw new Error("empty"); HIST.push({ role: "assistant", content: j.reply }); t.remove(); say(j.reply, "bot", local.link); })
-      .catch(function () { HIST.pop(); t.remove(); say(local.text, "bot", local.link); })
+      .then(function (j) { if (!j.reply) throw new Error("empty"); aiFails = 0; HIST.push({ role: "assistant", content: j.reply }); t.remove(); say(j.reply, "bot", local.link); })
+      .catch(function () {
+        /* Circuit breaker: after 2 failures in a row use the built-in answers for a minute instead of making people wait. */
+        if (++aiFails >= 2) { aiPausedUntil = Date.now() + 60000; aiFails = 0; }
+        HIST.pop(); t.remove(); say(local.text, "bot", local.link); })
       .then(function () { clearTimeout(timer); });
   }
   function init() {
+    log.innerHTML = ""; log.removeAttribute("aria-busy");
     panel.querySelector(".ai-name").textContent = KB.name || "HumanAI Assistant";
     panel.querySelector(".ai-disc").textContent = KB.disclaimer || "";
     say(KB.greeting, "bot");
@@ -71,7 +75,9 @@
   }
   function open(v) {
     panel.hidden = !v; btn.setAttribute("aria-expanded", v ? "true" : "false"); btn.classList.toggle("on", v);
-    if (v && !KB) {
+    if (v && !KB && !loading) {
+      loading = true;
+      log.innerHTML = '<div class="ai-skel"></div><div class="ai-skel short"></div>'; log.setAttribute("aria-busy", "true");
       fetch("assets/assistant.json", { cache: "no-cache" }).then(function (r) { return r.json(); })
         .then(function (j) { KB = j; return fetch("assets/site.json", { cache: "no-cache" }).then(function (r) { return r.json(); }).then(function (c) { if (!KB.ai_url && c.worker_url) KB.ai_url = c.worker_url; }).catch(function () {}); })
         .then(function () { init(); })
@@ -81,6 +87,6 @@
   }
   btn.onclick = function () { open(panel.hidden); };
   panel.querySelector(".ai-x").onclick = function () { open(false); btn.focus(); };
-  panel.querySelector(".ai-form").onsubmit = function (e) { e.preventDefault(); ask(input.value); input.value = ""; };
+  panel.querySelector(".ai-form").onsubmit = function (e) { e.preventDefault(); if (!KB) return; ask(input.value); input.value = ""; };
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !panel.hidden) open(false); });
 })();

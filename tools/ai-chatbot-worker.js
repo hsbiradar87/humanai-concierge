@@ -20,7 +20,9 @@
 const MODEL = "@cf/meta/llama-3.1-8b-instruct";
 const MAX_IN = 600;          // max characters accepted per user message
 const HISTORY = 6;           // previous turns sent to the model (website)
+const TTL = 60 * 60 * 24 * 365;   // enquiries delete themselves after 12 months
 let KNOW = { text: "", at: 0 };
+const HITS = new Map();      // rate limiter: "what:visitor" → recent request times
 
 export default {
   async fetch(req, env, ctx) {
@@ -29,21 +31,28 @@ export default {
     let allowed = ""; try { allowed = new URL(env.SITE_URL).origin; } catch {}   // compare origins only (works for project sites with a /path too)
     const cors = { "Access-Control-Allow-Origin": origin === allowed ? origin : allowed, "Access-Control-Allow-Methods": "POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Vary": "Origin" };
 
+    const ip = req.headers.get("CF-Connecting-IP") || "unknown";
+    const slowDown = h => json({ error: "too many requests" }, 429, { ...h, "Retry-After": "60" });
+
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (url.pathname === "/" || url.pathname === "/health") return new Response("HumanAI chatbot is running.", { headers: { "content-type": "text/plain" } });
 
     /* ---------- Website chat ---------- */
     if (url.pathname === "/chat" && req.method === "POST") {
       if (allowed && origin && origin !== allowed) return json({ error: "origin" }, 403, cors);
+      if (limited("chat:" + ip, 12, 60)) return slowDown(cors);
       let body; try { body = await req.json(); } catch { return json({ error: "bad request" }, 400, cors); }
       const msgs = Array.isArray(body.messages) ? body.messages.slice(-HISTORY) : [];
       const clean = msgs.filter(m => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
                         .map(m => ({ role: m.role, content: m.content.slice(0, MAX_IN) }));
       if (!clean.length || clean[clean.length - 1].role !== "user") return json({ error: "no question" }, 400, cors);
+      const started = Date.now();
       try {
         const reply = await askAI(env, clean, "website");
+        log("info", "chat", { ok: true, ms: Date.now() - started });
         return json({ reply }, 200, cors);
       } catch (e) {
+        log("error", "chat", { ok: false, ms: Date.now() - started, error: String(e?.message || e) });
         return json({ error: "unavailable" }, 503, cors);   // website falls back to its built-in answers
       }
     }
@@ -51,21 +60,30 @@ export default {
     /* ---------- Enquiry log: website contact form ---------- */
     if (url.pathname === "/enquiry" && req.method === "POST") {
       if (allowed && origin && origin !== allowed) return json({ error: "origin" }, 403, cors);
+      if (limited("enquiry:" + ip, 6, 600)) return slowDown(cors);
       let b; try { b = await req.json(); } catch { return json({ error: "bad request" }, 400, cors); }
       if (!b || !b.name || !b.message || b.consent !== "yes") return json({ error: "missing fields" }, 400, cors);
-      await logEnquiry(env, { source: "Website form", name: b.name, phone: b.phone, location: b.location, service: b.service, message: b.message, page: b.page });
+      await logEnquiry(env, { key: formKey(b.key), source: "Website form", name: b.name, phone: b.phone, location: b.location, service: b.service, message: b.message, page: b.page });
       return json({ ok: true }, 200, cors);
     }
 
     /* ---------- Enquiry log: admin access (needs ADMIN_KEY) ---------- */
     if (url.pathname.startsWith("/enquiries")) {
+      if (limited("badkey:" + ip, 10, 600, true)) return slowDown({ ...cors, "Access-Control-Allow-Origin": origin || "*" });
       const auth = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
-      if (!env.ADMIN_KEY || auth !== env.ADMIN_KEY) return json({ error: "unauthorised" }, 401, { ...cors, "Access-Control-Allow-Origin": origin || "*" });
+      if (!env.ADMIN_KEY || auth !== env.ADMIN_KEY) { limited("badkey:" + ip, 10, 600); log("warn", "admin_denied", {}); return json({ error: "unauthorised" }, 401, { ...cors, "Access-Control-Allow-Origin": origin || "*" }); }
       const c2 = { ...cors, "Access-Control-Allow-Origin": origin || "*" };
       if (!env.ENQ) return json({ error: "ENQ KV binding missing" }, 500, c2);
       if (req.method === "GET") {
-        const list = await env.ENQ.list({ prefix: "enq:", limit: 1000 });
-        const items = list.keys.map(k => ({ id: k.name, ...(k.metadata || {}) })).sort((a, b) => (b.time || "").localeCompare(a.time || ""));
+        // KV returns 1,000 keys at a time, oldest first: read every page so the newest are never missed
+        const keys = []; let cursor;
+        for (let page = 0; page < 40; page++) {
+          const list = await env.ENQ.list({ prefix: "enq:", limit: 1000, cursor });
+          keys.push(...list.keys);
+          if (list.list_complete || !list.cursor) break;
+          cursor = list.cursor;
+        }
+        const items = keys.map(k => ({ id: k.name, ...(k.metadata || {}) })).sort((a, b) => (b.time || "").localeCompare(a.time || ""));
         return json({ items }, 200, c2);
       }
       if (req.method === "POST" && url.pathname === "/enquiries/status") {
@@ -73,7 +91,9 @@ export default {
         const cur = await env.ENQ.getWithMetadata(b.id);
         if (!cur || !cur.metadata) return json({ error: "not found" }, 404, c2);
         const meta = { ...cur.metadata, status: String(b.status || "New").slice(0, 20), note: String(b.note || cur.metadata.note || "").slice(0, 120) };
-        await env.ENQ.put(b.id, "1", { metadata: meta });
+        // keep the original 12-month expiry (a plain put would make the entry permanent)
+        const born = Date.parse(meta.time) || Date.now();
+        await env.ENQ.put(b.id, "1", { metadata: meta, expiration: Math.max(Math.floor(born / 1000) + TTL, Math.floor(Date.now() / 1000) + 120) });
         return json({ ok: true }, 200, c2);
       }
       if (req.method === "POST" && url.pathname === "/enquiries/delete") {
@@ -107,8 +127,11 @@ async function handleWhatsApp(data, env) {
   const value = data?.entry?.[0]?.changes?.[0]?.value;
   const msg = value?.messages?.[0];
   if (!msg) return;
-  await logEnquiry(env, { source: "WhatsApp", name: value?.contacts?.[0]?.profile?.name || "", phone: "+" + msg.from, message: msg.type === "text" ? (msg.text?.body || "") : "[" + msg.type + " message]" });
-  if (!env.WA_TOKEN || !env.WA_PHONE_ID) return;
+  // Meta sends the same message again when it is unsure we got it: log and answer it only once
+  const sentAt = Number(msg.timestamp) * 1000, tag = String(msg.id || "").replace(/[^A-Za-z0-9]/g, "").slice(-24);
+  const key = sentAt && tag ? new Date(sentAt).toISOString() + ":" + tag : undefined;
+  const isNew = await logEnquiry(env, { key, source: "WhatsApp", name: value?.contacts?.[0]?.profile?.name || "", phone: "+" + msg.from, message: msg.type === "text" ? (msg.text?.body || "") : "[" + msg.type + " message]" });
+  if (!isNew || !env.WA_TOKEN || !env.WA_PHONE_ID) return;
   if ((env.BOT_MODE || "after_hours") === "after_hours" && isWorkingHours()) return;   // a person replies during working hours
   const to = msg.from;
   if (msg.type !== "text") return sendWA(env, to, "Thank you! 🙏 Our team will look at this and reply in working hours (Mon–Sat, 9am–7pm IST). For emergencies call 112 / 108.");
@@ -135,7 +158,7 @@ async function askAI(env, messages, channel) {
     "BUSINESS INFORMATION:",
     knowledge,
   ].join("\n");
-  const out = await env.AI.run(MODEL, { messages: [{ role: "system", content: system }, ...messages], max_tokens: 220, temperature: 0.3 });
+  const out = await withTimeout(env.AI.run(MODEL, { messages: [{ role: "system", content: system }, ...messages], max_tokens: 220, temperature: 0.3 }), 10000);
   const reply = (out && (out.response || out.result?.response) || "").trim();
   if (!reply) throw new Error("empty");
   return reply.replace(/\b\d{4}\s?\d{4}\s?\d{4}\b/g, "[removed]");   // never echo anything that looks like an ID number
@@ -145,11 +168,12 @@ async function getKnowledge(env) {
   if (KNOW.text && Date.now() - KNOW.at < 10 * 60 * 1000) return KNOW.text;
   const base = (env.SITE_URL || "").replace(/\/$/, "");   // full site address incl. any /path
   let text = "";
-  try { text += await (await fetch(base + "/assets/knowledge.txt", { cf: { cacheTtl: 600 } })).text(); } catch {}
+  try { text += await (await fetch(base + "/assets/knowledge.txt", { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 600 } })).text(); } catch {}
   try {
-    const kb = await (await fetch(base + "/assets/assistant.json", { cf: { cacheTtl: 600 } })).json();
+    const kb = await (await fetch(base + "/assets/assistant.json", { signal: AbortSignal.timeout(4000), cf: { cacheTtl: 600 } })).json();
     text += "\n\nFAQ:\n" + kb.answers.map(a => "- " + a.answer).join("\n");
   } catch {}
+  if (!text) return KNOW.text;   // site unreachable: keep the last good copy and try again next time
   KNOW = { text: text.slice(0, 7000), at: Date.now() };
   return KNOW.text;
 }
@@ -161,11 +185,14 @@ function isWorkingHours() {
 }
 
 async function sendWA(env, to, body) {
-  await fetch("https://graph.facebook.com/v21.0/" + env.WA_PHONE_ID + "/messages", {
-    method: "POST",
+  try {
+    const r = await fetch("https://graph.facebook.com/v21.0/" + env.WA_PHONE_ID + "/messages", {
+    method: "POST", signal: AbortSignal.timeout(10000),
     headers: { "Authorization": "Bearer " + env.WA_TOKEN, "Content-Type": "application/json" },
     body: JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: body.slice(0, 4000) } }),
-  });
+    });
+    log(r.ok ? "info" : "error", "whatsapp_send", { ok: r.ok, status: r.status });
+  } catch (e) { log("error", "whatsapp_send", { ok: false, error: String(e?.message || e) }); }
 }
 
 async function validSignature(raw, header, secret) {
@@ -177,14 +204,42 @@ async function validSignature(raw, header, secret) {
 }
 
 async function logEnquiry(env, e) {
-  if (!env.ENQ) return;
+  if (!env.ENQ) return true;
   const clip = (v, n) => String(v || "").replace(/\s+/g, " ").trim().slice(0, n);
-  const time = new Date().toISOString();
-  const id = "enq:" + time + ":" + Math.random().toString(36).slice(2, 7);
+  const id = "enq:" + (e.key || new Date().toISOString() + ":" + Math.random().toString(36).slice(2, 7));
+  const time = id.slice(4, 28);
   // everything lives in KV metadata (max ~1 KB) so the admin list needs no extra reads; delete after 12 months
   const meta = { time, source: clip(e.source, 20), name: clip(e.name, 60), phone: clip(e.phone, 25), location: clip(e.location, 40),
                  service: clip(e.service, 40), message: clip(e.message, 500), page: clip(e.page, 40), status: "New", note: "" };
-  try { await env.ENQ.put(id, "1", { metadata: meta, expirationTtl: 60 * 60 * 24 * 365 }); } catch {}
+  try {
+    if (e.key && (await env.ENQ.get(id)) !== null) return false;   // already saved
+    await env.ENQ.put(id, "1", { metadata: meta, expirationTtl: TTL });
+  } catch (err) { log("error", "enquiry_save", { ok: false, error: String(err?.message || err) }); }
+  return true;
 }
+
+/* A repeat of the same website form carries the same key. Accept only a fresh "time:random" key. */
+function formKey(k) {
+  if (typeof k !== "string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z:[a-z0-9]{8}$/.test(k)) return undefined;
+  return Math.abs(Date.now() - Date.parse(k.slice(0, 24))) < 15 * 60 * 1000 ? k : undefined;
+}
+
+/* Simple rate limit: at most `max` requests per `secs` for one visitor. Kept in this worker's memory, so it uses no
+   free allowance; it is per Cloudflare location, which is enough to stop one person or script flooding the bot. */
+function limited(id, max, secs, peek) {
+  const now = Date.now(), recent = (HITS.get(id) || []).filter(t => now - t < secs * 1000);
+  if (recent.length >= max) return true;
+  if (!peek) { recent.push(now); HITS.set(id, recent); }
+  if (HITS.size > 5000) HITS.delete(HITS.keys().next().value);
+  return false;
+}
+
+function withTimeout(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, no) => { timer = setTimeout(() => no(new Error("timeout")), ms); })]).finally(() => clearTimeout(timer));
+}
+
+/* One JSON line per event (Cloudflare dashboard → worker → Logs). Never log names, numbers or messages. */
+function log(level, event, data) { console.log(JSON.stringify({ level, event, ...data })); }
 
 function json(obj, status, headers) { return new Response(JSON.stringify(obj), { status, headers: { ...headers, "content-type": "application/json" } }); }

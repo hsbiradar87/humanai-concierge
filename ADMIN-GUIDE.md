@@ -75,7 +75,7 @@ The admin page uses **no GitHub key**. It can only change files on your own comp
 - Sign in to GitHub in VS Code when it asks.
 
 **Every time:**
-1. Open **https://humanaihelp.github.io/admin/** in Chrome or Edge on the computer. Enter your **mobile number** (admin list: 94492 30088, 96202 16059, 78921 99834).
+1. Open **https://humanaihelp.github.io/admin/** in Chrome or Edge on the computer. Enter your **mobile number** (it must be on the admin list).
 2. Edit the pages.
 3. Click **Save changes → Save into my website folder**. The first time, choose the `humanaihelp.github.io` folder. Chrome remembers it and only asks to *Allow* again later.
 4. In VS Code: **Source Control** → check the changed files → type a short message → **Commit** → **Sync Changes / Push**. The live site updates in about 1 minute.
@@ -101,7 +101,7 @@ Open **https://humanaihelp.github.io/admin/** and enter your mobile number (sect
 | Remove something | Select it → **Delete** |
 | Reorder | Select it → **Move up / Move down** |
 | Change a button/link | Select the button → *Link* box → change address → **Apply link** |
-| Add a team photo | Select the photo box (initials) → choose image → **Insert / replace image** |
+| Add a team photo | Select the photo box (initials) → choose image → **Insert / replace image**. Photos up to 20 MB are fine: they are made smaller and saved as WebP automatically. |
 | Change phone, WhatsApp, email, hours, GSTIN, proprietor | *Site settings* → **Apply to all pages** |
 | Change colours | *Site settings* → *Brand colours* → **Apply colours** |
 | Change the logo | *Site settings* → *Logo* → upload → **Replace logo** |
@@ -220,6 +220,22 @@ How it works: messages arrive from Meta → the worker logs them in *Enquiries* 
 **Cost check:** replying to people who message you first is free under Meta's current pricing; *sending* promotional/template messages is charged — the bot never sends those. Prices change; check Meta's pricing page before going live.
 **Rules the bot follows:** answers only from your website information; never quotes prices, never gives medical/legal/financial advice, never asks for OTPs or ID numbers; emergencies → 112/108; always offers a human.
 
+### 9c. Built-in protection in the service
+- One visitor can send at most 12 chat questions a minute and 6 forms in 10 minutes. After 10 wrong passwords in 10 minutes, the enquiry log refuses that visitor for a while.
+- A form or WhatsApp message that arrives twice is saved (and answered) once.
+- Cloudflare → worker → *Logs* shows one line per event, with how long the AI took (`ms`). Names, numbers and messages are never written there.
+- After `tools/ai-chatbot-worker.js` changes, paste the new file into Cloudflare again (9a step 3). It does not update by itself.
+
+---
+
+## 10. Tests, security policy and undoing a bad update
+
+**Tests:** every push runs *Website tests* on GitHub (repository → *Actions*). It opens each page on phone, tablet and desktop sizes and checks links, the chat, the contact form and the enquiry list. If it fails, GitHub emails whoever pushed.
+
+**Undo a bad update:** in VS Code → *Source Control* → right-click the bad commit in the graph → *Revert Commit* (or run `git revert <commit>`), then **Push**. The previous version is live again in about a minute. Every earlier version of the website stays in the Git history, so that is also the website's backup. The enquiry log is not in Git: use *Enquiries → Export CSV* once a month to back it up, and keep the file in private storage, never in this folder.
+
+**Security policy:** each page only runs scripts that belong to this website. Code copied from other sites (analytics, chat widgets, embedded videos) will not work until its address is added to the `Content-Security-Policy` line at the top of that page. Ask your technology lead first.
+
 ---
 
 ## 7. Regular maintenance checklist
@@ -227,7 +243,7 @@ How it works: messages arrive from Meta → the worker logs them in *Enquiries* 
 | When | What |
 |---|---|
 | Weekly | Answer WhatsApp messages; check website contact form messages arrive |
-| Monthly | Review pages for outdated info; add a real client story (with written permission) |
+| Monthly | Export the enquiry log as CSV and store it privately; review pages for outdated info; add a real client story (with written permission) |
 | Every 3 months | Review the chat assistant answers; test every button on a phone |
 | Yearly | Review privacy/terms/disclaimer with a professional; rebuild the Play Store app if Google raises the target API |
 

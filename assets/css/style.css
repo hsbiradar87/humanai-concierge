@@ -11,6 +11,11 @@
 @font-face{font-family:"Instrument Serif";font-style:normal;font-weight:400;font-display:swap;src:url(../fonts/instrument-serif-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:"Instrument Serif";font-style:italic;font-weight:400;font-display:swap;src:url(../fonts/instrument-serif-latin-400-italic.woff2) format("woff2")}
 
+/* System fonts resized to match the web fonts, so text does not jump when the web fonts arrive */
+@font-face{font-family:"Jakarta Fallback";font-weight:400 500;src:local("Arial"),local("Liberation Sans"),local("Roboto");size-adjust:104%;ascent-override:99.8%;descent-override:21.3%;line-gap-override:0%}
+@font-face{font-family:"Jakarta Fallback";font-weight:600 800;src:local("Arial Bold"),local("Arial-BoldMT"),local("Liberation Sans Bold"),local("Roboto Bold");size-adjust:99%;ascent-override:104.8%;descent-override:22.4%;line-gap-override:0%}
+@font-face{font-family:"Instrument Fallback";font-style:italic;src:local("Times New Roman Italic"),local("TimesNewRomanPS-ItalicMT"),local("Liberation Serif Italic");size-adjust:89.1%;ascent-override:111.1%;descent-override:34.8%;line-gap-override:0%}
+
 :root {
   --bg: #faf8f4;
   --bg-alt: #f3efe7;
@@ -36,8 +41,8 @@
   --radius-sm: 12px;
   --radius-lg: 28px;
   --container: 1200px;
-  --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-serif: "Instrument Serif", Georgia, "Times New Roman", serif;
+  --font: "Plus Jakarta Sans", "Jakarta Fallback", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-serif: "Instrument Serif", "Instrument Fallback", Georgia, "Times New Roman", serif;
   --header-h: 72px;
   color-scheme: light;
 }
@@ -70,6 +75,7 @@ body {
   overflow-x: hidden;
 }
 img, svg { max-width: 100%; display: block; }
+img { height: auto; }
 a { color: var(--brand); text-decoration: none; }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
 h1, h2, h3, h4 { line-height: 1.15; margin: 0 0 .5em; letter-spacing: -0.02em; color: var(--ink); }
@@ -526,7 +532,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 @keyframes drift3 { to { transform: translate(-80px, -90px) scale(1.2); } }
 
 /* Word-by-word headline reveal */
-.wsplit .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; }
+.wsplit .w { display: inline-block; overflow: hidden; vertical-align: top; padding-bottom: .08em; margin-bottom: -.08em; }
 .wsplit .w > span { display: inline-block; transform: translateY(105%) rotate(4deg); opacity: 0; transition: transform .9s cubic-bezier(.2,.8,.2,1), opacity .9s; transition-delay: calc(var(--i) * 70ms); }
 .wsplit.in .w > span { transform: none; opacity: 1; }
 .wsplit .grad-text { -webkit-background-clip: text; background-clip: text; }
@@ -720,3 +726,18 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--b
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.cool { color: var(--ai); } }
 :root:not([data-theme="dark"]) .pill.warm { color: #9a4a0b; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pill.warm { color: var(--human); } }
+
+/* ---------- Very small phones (320px) ---------- */
+.contact-grid > *, .form-row > *, .info-item > div { min-width: 0; }
+.contact-grid > .grid { grid-template-columns: minmax(0, 1fr); }
+.info-item a { overflow-wrap: anywhere; }
+@media (max-width: 374px) {
+  .nav { gap: 8px; } .nav-actions { gap: 6px; } .brand { gap: 7px; } .brand-name { font-size: .92rem; } .brand-name small { font-size: .58rem; }
+  .brand-mark { width: 32px; height: 32px; } .icon-btn { width: 38px; height: 38px; }
+}
+
+/* ---------- Chat assistant loading placeholder ---------- */
+.ai-skel { height: 40px; border-radius: 14px; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 50%, var(--surface-2) 75%); background-size: 200% 100%; animation: ai-skel 1.2s linear infinite; }
+.ai-skel.short { width: 60%; }
+@keyframes ai-skel { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-skel { animation: none; } }

@@ -62,23 +62,23 @@
   "dir": "ltr",
   "screenshots": [
     {
-      "src": "assets/img/screenshot-mobile-1.png",
+      "src": "assets/img/screenshot-mobile-1.webp",
       "sizes": "1082x1922",
-      "type": "image/png",
+      "type": "image/webp",
       "form_factor": "narrow",
       "label": "HumanAI Concierge Services"
     },
     {
-      "src": "assets/img/screenshot-mobile-2.png",
+      "src": "assets/img/screenshot-mobile-2.webp",
       "sizes": "1082x1922",
-      "type": "image/png",
+      "type": "image/webp",
       "form_factor": "narrow",
       "label": "HumanAI Concierge Services"
     },
     {
-      "src": "assets/img/screenshot-wide-1.png",
+      "src": "assets/img/screenshot-wide-1.webp",
       "sizes": "1280x720",
-      "type": "image/png",
+      "type": "image/webp",
       "form_factor": "wide",
       "label": "HumanAI Concierge Services"
     }

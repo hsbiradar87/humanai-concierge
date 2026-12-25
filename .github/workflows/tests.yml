@@ -1,0 +1,30 @@
+name: Website tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Chatbot service and page checks
+        run: node --test tests/worker.test.mjs tests/site.test.mjs
+      - name: Browser checks
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps --only-shell chromium
+          node --test tests/browser.test.mjs
